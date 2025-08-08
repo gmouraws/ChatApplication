@@ -1,0 +1,35 @@
+# Use the official .NET 8 SDK image for building
+FROM mcr.microsoft.com/dotnet/sdk:8.0 AS build
+WORKDIR /src
+
+# Copy project files
+COPY ["src/ChatApplication.Bot/ChatApplication.Bot.csproj", "ChatApplication.Bot/"]
+COPY ["src/ChatApplication.Core/ChatApplication.Core.csproj", "ChatApplication.Core/"]
+COPY ["src/ChatApplication.Infrastructure/ChatApplication.Infrastructure.csproj", "ChatApplication.Infrastructure/"]
+
+# Restore dependencies
+RUN dotnet restore "ChatApplication.Bot/ChatApplication.Bot.csproj"
+
+# Copy source code
+COPY src/ .
+
+# Build the application
+RUN dotnet build "ChatApplication.Bot/ChatApplication.Bot.csproj" -c Release -o /app/build
+
+# Publish the application
+RUN dotnet publish "ChatApplication.Bot/ChatApplication.Bot.csproj" -c Release -o /app/publish
+
+# Use the official .NET 8 runtime image
+FROM mcr.microsoft.com/dotnet/runtime:8.0 AS runtime
+WORKDIR /app
+
+# Copy published application
+COPY --from=build /app/publish .
+
+# Create a non-root user
+RUN adduser --disabled-password --gecos '' appuser && chown -R appuser /app
+USER appuser
+
+# Set entry point
+ENTRYPOINT ["dotnet", "ChatApplication.Bot.dll"]
+
